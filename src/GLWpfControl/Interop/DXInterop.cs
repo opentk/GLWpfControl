@@ -33,6 +33,7 @@ namespace OpenTK.Wpf.Interop
         private delegate int NativeCreateDeviceEx(IDirect3D9Ex contextHandle, int adapter, DeviceType deviceType, IntPtr focusWindowHandle, CreateFlags behaviorFlags, ref PresentationParameters presentationParameters, IntPtr fullscreenDisplayMode, out IDirect3DDevice9Ex deviceHandle);
         private delegate int NativeCreateRenderTarget(IDirect3DDevice9Ex deviceHandle, int width, int height, Format format, MultisampleType multisample, int multisampleQuality, [MarshalAs(UnmanagedType.Bool)] bool lockable, out IDirect3DSurface9 surfaceHandle, ref IntPtr sharedHandle);
         private delegate int NativeCreateDepthStencilSurface(IDirect3DDevice9Ex deviceHandle, int width, int height, Format format, MultisampleType multisample, int multisampleQuality, bool discard, out IDirect3DSurface9 surfaceHandle, ref IntPtr sharedHandle);
+        private delegate int NativeCheckDeviceState(IDirect3DDevice9Ex deviceHandle, IntPtr destinationWindowHandle);
         private delegate uint NativeRelease(IntPtr resourceHandle);
 
         private delegate uint NativeDirect3DSurface9_GetDesc(IDirect3DSurface9 surfaceHandle, out D3DSURFACE_DESC pDesc);
@@ -311,6 +312,13 @@ namespace OpenTK.Wpf.Interop
                 int result = method(this, width, height, format, multisample, multisampleQuality, discard, out surfaceHandle, ref sharedHandle);
 
                 CheckHResult(result);
+            }
+
+            public int CheckDeviceState(IntPtr destinationWindowHandle)
+            {
+                NativeCheckDeviceState method = Marshal.GetDelegateForFunctionPointer<NativeCheckDeviceState>((*VTable)->CheckDeviceState);
+
+                return method(this, destinationWindowHandle);
             }
         }
 
