@@ -19,16 +19,16 @@ namespace OpenTK.Wpf
     internal sealed class DxGlContext : IDisposable 
     {
         /// <summary>The DirectX context. This is basically the root of all DirectX state.</summary>
-        public DXInterop.IDirect3D9Ex DxContext { get; }
+        public DXInterop.IDirect3D9Ex DxContext { get; private set; }
 
         /// <summary>The DirectX device handle. This is the graphics card we're running on.</summary> 
-        public DXInterop.IDirect3DDevice9Ex DxDevice { get; }
+        public DXInterop.IDirect3DDevice9Ex DxDevice { get; private set; }
 
         /// <summary>The OpenGL Context. This is basically the root of all OpenGL state.</summary>
         public IGraphicsContext GraphicsContext { get; }
 
         /// <summary>An OpenGL handle to the DirectX device. Created and used by the WGL_dx_interop extension.</summary>
-        public IntPtr GLDeviceHandle { get; }
+        public IntPtr GLDeviceHandle { get; private set; }
         
         /// <summary>The GLFW window that provides the OpenGL context. Null if a context was provided externally.</summary>
         private NativeWindow? GlfwWindow { get; }
@@ -96,6 +96,57 @@ namespace OpenTK.Wpf
 #endif
             }
 
+            CreateDevice();
+            if (GLDeviceHandle == IntPtr.Zero)
+            {
+                int error = DXInterop.GetLastError();
+                Dispose();
+                throw new Win32Exception(error);
+            }
+        }
+
+        /// <summary>
+        /// If the DirectX device can no longer be used, e.g. because a remote desktop session was reconnected.
+        /// </summary>
+        public bool IsDeviceLost => GLDeviceHandle == IntPtr.Zero || DxDevice.CheckDeviceState(IntPtr.Zero) < 0;
+
+        /// <summary>
+        /// Replaces a lost DirectX device. All resources created from the old device must be released before calling this.
+        /// </summary>
+        /// <returns>False if no device can be created at the moment, e.g. while the session is still disconnected.</returns>
+        public bool TryRecreateDevice()
+        {
+            if (GLDeviceHandle != IntPtr.Zero)
+            {
+                Wgl.DXCloseDeviceNV(GLDeviceHandle);
+                GLDeviceHandle = IntPtr.Zero;
+            }
+            if (DxDevice.Handle != IntPtr.Zero)
+            {
+                DxDevice.Release();
+                DxDevice = default;
+            }
+            if (DxContext.Handle != IntPtr.Zero)
+            {
+                DxContext.Release();
+                DxContext = default;
+            }
+
+            try
+            {
+                CreateDevice();
+            }
+            catch (COMException e)
+            {
+                Debug.WriteLine($"Could not recreate the DirectX device: {e.Message}");
+            }
+
+            return GLDeviceHandle != IntPtr.Zero;
+        }
+
+        /// <summary>Creates the DirectX context and device and opens the device for use with OpenGL.</summary>
+        private void CreateDevice()
+        {
             DXInterop.Direct3DCreate9Ex(DXInterop.DefaultSdkVersion, out DXInterop.IDirect3D9Ex dxContext);
             DxContext = dxContext;
 
@@ -128,12 +179,6 @@ namespace OpenTK.Wpf
             DxDevice = dxDevice;
 
             GLDeviceHandle = Wgl.DXOpenDeviceNV(dxDevice.Handle);
-            if (GLDeviceHandle == IntPtr.Zero)
-            {
-                int error = DXInterop.GetLastError();
-                Dispose();
-                throw new Win32Exception(error);
-            }
         }
 
         public void Dispose()

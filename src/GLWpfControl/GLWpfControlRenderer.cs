@@ -72,6 +72,17 @@ namespace OpenTK.Wpf
 
         public void ReallocateFramebufferIfNeeded(double width, double height, double dpiScaleX, double dpiScaleY, Format format, int samples)
         {
+            if (_context.IsDeviceLost)
+            {
+                Debug.WriteLine("The DirectX device was lost, recreating it.");
+                ReleaseFramebufferResources();
+                if (_context.TryRecreateDevice() == false)
+                {
+                    // There is nothing to render to, try again the next frame.
+                    return;
+                }
+            }
+
             int newWidth = (int)Math.Ceiling(width * dpiScaleX);
             int newHeight = (int)Math.Ceiling(height * dpiScaleY);
 
